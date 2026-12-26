@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>On-call log</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="On-call log">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f3;--card:#fff;--ink:#14252b;--dim:#536970;--line:#c9d5d8;--go:#0b6e70;--warn:#a8321f}
+@media(prefers-color-scheme:dark){:root{--bg:#0e181c;--card:#17262b;--ink:#e5eef0;--dim:#9bb0b6;--line:#30454c;--go:#46b9b5;--warn:#ff8c76}}
+body{margin:0 auto;max-width:36rem;padding:12px 12px 60px;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:1.4rem;margin:4px 0}h2{font-size:1.1rem;border-bottom:2px solid var(--ink);margin-top:28px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;box-sizing:border-box}
+input,select,textarea{width:100%;margin:3px 0 9px}
+button{margin:4px 6px 0 0}.main{background:var(--go);border-color:var(--go);color:var(--bg);font-weight:700}
+.t{background:var(--card);border-left:5px solid var(--go);padding:10px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.done{border-color:var(--line)}.dim,small{color:var(--dim)}.warn{color:var(--warn)}
+q{display:block;font-style:italic;margin:4px 0}
+</style></head><body>
+<h1>On-call log</h1>
+<small>No names, MRNs or dates of birth.</small>
+<p id="msg" class="warn" role="alert"></p>
+
+<label>Task<textarea id="task" rows="2"></textarea></label>
+<label>Verbatim notes (exact words)<textarea id="verb" rows="2"></textarea></label>
+<label>Reason for call<select id="cat"></select></label>
+<label>Who called<select id="from"></select></label>
+<label>Ward / bed code<input id="bed"></label>
+<label>Time asked (leave blank for now)<input id="time" type="time"></label>
+<button class="main" id="add">Add task</button>
+
+<h2 id="oh"></h2><div id="open"></div>
+<h2 id="dh"></h2><div id="done"></div>
+
+<h2>End of shift</h2>
+<button class="main" id="end">End shift</button>
+<div id="past"></div>
+<button id="all">Export all shifts (CSV)</button>
+
+<script>
+const $=id=>document.getElementById(id),KEY='oncall-v1';
+let db={cur:null,past:[]},ok=true;
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){ok=false;$('msg').textContent='Saved data could not be read. Do not rely on this app until fixed.'}
+function save(){if(!ok)return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){$('msg').textContent='NOT SAVED. This browser is blocking storage.'}}
+const fill=(id,a)=>a.forEach(x=>$(id).add(new Option(x)));
+fill('cat',['Other','Chest pain','Shortness of breath','Vitals / deterioration','Altered mental status','Fall','Pain','Fever / sepsis','Glucose','Labs / results','Medication order','Fluids','Admission','Family / goals of care','Death']);
+fill('from',['Nurse','Charge nurse','Senior resident','Attending','ED','Lab / radiology','Pharmacy','Other']);
+const fmt=d=>d?new Date(d).toLocaleString([],{year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'}):'';
+const now=()=>new Date().toISOString();
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const state=t=>t.void?'Entered in error':t.done?'Completed':'Open';
+
+function body(t){return `<b>${esc(t.cat)}</b> from ${esc(t.from)} ${esc(t.bed)}
+${esc(t.task)}${t.verbatim?`<q>${esc(t.verbatim)}</q>`:'\n'}<small>Asked ${fmt(t.at)}
+Entered ${fmt(t.logged)}${t.done?'\nCompleted '+fmt(t.done):''}${t.adds.map(a=>`\nAddendum ${fmt(a.at)}: ${esc(a.text)}`).join('')}</small>`}
+
+function card(t){return `<div class="t ${t.done||t.void?'done':''}">${body(t)}<br>${t.void?'<b class="warn">Entered in error</b>':`<button data-a="done" data-i="${t.id}">${t.done?'Reopen':'Mark done'}</button><button data-a="note" data-i="${t.id}">Add note</button><button data-a="void" data-i="${t.id}">Entered in error</button>`}</div>`}
+
+function render(){
+const ts=db.cur?db.cur.tasks:[],o=ts.filter(t=>!t.done&&!t.void),d=ts.filter(t=>t.done||t.void).reverse();
+$('oh').textContent=`To do (${o.length})`;$('dh').textContent=`Completed (${d.filter(t=>!t.void).length})`;
+$('open').innerHTML=o.map(card).join('')||'<p class="dim">Nothing waiting.</p>';
+$('done').innerHTML=d.map(card).join('')||'<p class="dim">Nothing completed yet.</p>';
+$('past').innerHTML=db.past.map((s,i)=>`<p>${fmt(s.start)} (${s.tasks.length} entries)<br><button data-a="rep" data-i="${i}">Save report</button><button data-a="csv" data-i="${i}">Save CSV</button></p>`).reverse().join('')}
+
+$('add').onclick=()=>{
+const text=$('task').value.trim(),v=$('verb').value;
+if(!text&&!v.trim())return $('msg').textContent='Type a task or a verbatim note first.';
+const logged=now();let at=logged;
+if($('time').value){const d=new Date(),[h,m]=$('time').value.split(':');d.setHours(h,m,0,0);if(d>new Date())d.setDate(d.getDate()-1);at=d.toISOString()}
+db.cur=db.cur||{start:logged,tasks:[]};
+db.cur.tasks.push({id:db.cur.tasks.length+1,at,logged,cat:$('cat').value,from:$('from').value,bed:$('bed').value.trim(),task:text,verbatim:v,done:null,void:false,adds:[]});
+['task','verb','bed','time'].forEach(i=>$(i).value='');$('cat').selectedIndex=$('from').selectedIndex=0;$('msg').textContent='';save();render()};
+
+async function file(name,text,type){
+const f=new File([text],name,{type});
+if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
+
+function csv(shifts,name){
+const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+const rows=[['shift_start','shift_end','entry','asked','entered','completed','minutes_to_done','status','reason','caller','location','task','verbatim','addenda']];
+shifts.forEach(s=>s.tasks.forEach(t=>rows.push([s.start,s.end,t.id,t.at,t.logged,t.done,t.done?Math.round((new Date(t.done)-new Date(t.at))/60000):'',state(t),t.cat,t.from,t.bed,t.task,t.verbatim,t.adds.map(a=>a.at+' '+a.text).join(' | ')])));
+file(name,rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')}
+
+async function report(s){
+const real=s.tasks.filter(t=>!t.void),count=k=>Object.entries(real.reduce((m,t)=>(m[t[k]]=(m[t[k]]||0)+1,m),{})).map(([a,n])=>`${esc(a)}: ${n}`).join(', ');
+let hash='unavailable on this device';
+try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(s)));hash=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}
+file(`shift-${s.start.slice(0,10)}.html`,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Shift log</title><body style="font:14px system-ui;white-space:pre-wrap"><h1>On-call shift log</h1>Personal contemporaneous notes. Not part of the medical record.
+Shift: ${fmt(s.start)} to ${fmt(s.end)}
+Entries: ${real.length}; completed: ${real.filter(t=>t.done).length}; open at end: ${real.filter(t=>!t.done).length}
+By reason: ${count('cat')}
+By caller: ${count('from')}
+${s.tasks.map(t=>`<hr>#${t.id} ${state(t)}\n${body(t)}`).join('')}<hr>SHA-256 of shift data:
+<span style="overflow-wrap:anywhere">${hash}</span>`,'text/html')}
+
+document.onclick=e=>{
+const {a,i}=e.target.dataset;if(!a)return;
+if(a==='rep')return report(db.past[i]);
+if(a==='csv')return csv([db.past[i]],`shift-${db.past[i].start.slice(0,10)}.csv`);
+const t=db.cur.tasks.find(x=>x.id==i),add=text=>t.adds.push({at:now(),text});
+if(a==='done'){if(t.done){add('Reopened; earlier completion time '+fmt(t.done));t.done=null}else t.done=now()}
+else{
+const box=document.createElement('div');box.innerHTML=a==='note'?'<textarea aria-label="Note"></textarea><button class="main">Save note</button>':'<button class="main">Confirm entered in error</button>';
+const card=e.target.parentNode;e.target.disabled=true;card.append(box);
+box.querySelector('button').onclick=()=>{if(a==='note'){const v=box.querySelector('textarea').value.trim();if(v)add(v)}else{t.void=true;add('Marked entered in error')}save();render()};return}
+save();render()};
+
+let armed=false;
+$('end').onclick=()=>{
+if(!db.cur)return $('msg').textContent='No shift in progress.';
+if(!armed){armed=true;$('end').textContent='Tap again to lock this shift';setTimeout(()=>{armed=false;$('end').textContent='End shift'},4000);return}
+armed=false;$('end').textContent='End shift';db.cur.end=now();db.past.push(db.cur);db.cur=null;save();render();
+$('msg').textContent='Shift locked. Now tap Save report and Save CSV below.'};
+$('all').onclick=()=>csv(db.past,'all-shifts.csv');
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>$('msg').textContent='Offline mode is not set up.');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+</script></body></html>
