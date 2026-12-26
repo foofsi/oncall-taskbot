@@ -5,8 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="On-call log">
 <style>
-:root{color-scheme:light dark;--bg:#eef2f3;--card:#fff;--ink:#14252b;--dim:#536970;--line:#c9d5d8;--go:#0b6e70;--warn:#a8321f}
-@media(prefers-color-scheme:dark){:root{--bg:#0e181c;--card:#17262b;--ink:#e5eef0;--dim:#9bb0b6;--line:#30454c;--go:#46b9b5;--warn:#ff8c76}}
+:root{color-scheme:dark;--bg:#0e181c;--card:#17262b;--ink:#e5eef0;--dim:#9bb0b6;--line:#30454c;--go:#46b9b5;--warn:#ff8c76}
 body{margin:0 auto;max-width:36rem;padding:12px 12px 60px;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
 h1{font-size:1.4rem;margin:4px 0}h2{font-size:1.1rem;border-bottom:2px solid var(--ink);margin-top:28px}
 input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;box-sizing:border-box}
@@ -15,104 +14,190 @@ button{margin:4px 6px 0 0}.main{background:var(--go);border-color:var(--go);colo
 .t{background:var(--card);border-left:5px solid var(--go);padding:10px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .done{border-color:var(--line)}.dim,small{color:var(--dim)}.warn{color:var(--warn)}
 q{display:block;font-style:italic;margin:4px 0}
+#bar{position:sticky;top:0;background:var(--go);color:var(--bg);padding:8px 10px;border-radius:6px;font-weight:700}
+.two{display:flex;gap:8px}.two label{flex:1}
+textarea,input{padding:7px;margin:2px 0 6px}
+.t{display:flex;gap:10px;align-items:flex-start;padding:8px;white-space:normal}
+.t>div{flex:1}.line{font-size:1.15rem;font-weight:600;white-space:pre-wrap}.done .line{font-weight:400;text-decoration:line-through;color:var(--dim)}
+.tick{width:44px;height:44px;margin:0;flex:none}summary{color:var(--dim);font-size:.85rem}
+#end{width:100%;margin-top:28px;border:2px solid var(--warn);color:var(--warn);font-weight:700}
+[hidden]{display:none!important}
+#sum{border:2px solid var(--go);border-radius:8px;padding:10px;background:var(--card)}.n{font-size:1.6rem;font-weight:700}.h{display:flex;gap:8px;align-items:center}.h i{display:block;height:12px;background:var(--go)}
+#urg[aria-pressed=true],.u{background:var(--warn);border-color:var(--warn);color:var(--bg)}.t.urgent{border-color:var(--warn);border-left-width:10px}.u{border-radius:4px;padding:0 5px;font-weight:700}
+body{padding-bottom:110px}
+#bar{background:var(--card);color:var(--ink);border-bottom:3px solid var(--go);border-radius:0;font-weight:400}#bar b{font-size:1.15rem;display:block}
+nav{display:flex;gap:8px;margin:8px 0}nav button{flex:1;margin:0;min-height:44px}nav [aria-selected=true]{border-color:var(--go);color:var(--go);font-weight:700}
+.t{border-radius:8px;margin:10px 0;padding:12px}.done{opacity:.75}.line{font-size:1.05rem;font-weight:400}.line b{font-size:1.35rem;margin-right:6px}
+.tick{border-radius:50%;width:48px;height:48px;border:2px solid var(--go);font-size:1.3rem}
+#dh{font-size:1.05rem;color:var(--dim);padding:14px 0}
+#fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(92%,34rem);margin:0;min-height:56px;border-radius:28px;font-size:1.2rem}
+#form{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--bg);padding:16px 14px 320px}#form>div,#form>label{max-width:36rem}
+#msg{position:fixed;left:12px;right:12px;top:8px;z-index:9;background:var(--card);border:2px solid var(--warn);border-radius:8px;padding:10px}#msg:empty{display:none}
+#end{margin-top:48px}
+[data-a=del],.yes{background:var(--warn);border-color:var(--warn);color:var(--bg);font-weight:700}button:disabled{opacity:.4}
 </style></head><body>
-<h1>On-call log</h1>
-<small>No names, MRNs or dates of birth.</small>
+<div id="bar"></div>
 <p id="msg" class="warn" role="alert"></p>
-
-<label>Task<textarea id="task" rows="2"></textarea></label>
-<label>Verbatim notes (exact words)<textarea id="verb" rows="2"></textarea></label>
-<label>Reason for call<select id="cat"></select></label>
-<label>Who called<select id="from"></select></label>
-<label>Ward / bed code<input id="bed"></label>
-<label>Time asked (leave blank for now)<input id="time" type="time"></label>
-<button class="main" id="add">Add task</button>
-
+<div id="sum" hidden></div>
+<nav><button id="ts" aria-selected="true">Shift</button><button id="th" aria-selected="false">History</button></nav>
+<div id="shift">
+<div id="startbox"><label>Type of call<input id="type" placeholder="e.g. Night float"></label>
+<button class="main" id="start">Start shift</button></div>
+<div id="live">
+<div id="form" hidden>
+<button id="cancel">Cancel</button>
+<div class="two"><label>Ward<input id="ward" inputmode="numeric"></label><label>Bed<input id="bed" inputmode="numeric"></label></div>
+<label>Task<textarea id="task" rows="1"></textarea></label>
+<label>Verbatim notes<textarea id="verb" rows="1"></textarea></label>
+<label>Time called (blank = now)<input id="time" type="time"></label>
+<button id="urg" aria-pressed="false">Urgent</button><button class="main" id="add">Add task</button>
+</div>
 <h2 id="oh"></h2><div id="open"></div>
-<h2 id="dh"></h2><div id="done"></div>
-
-<h2>End of shift</h2>
-<button class="main" id="end">End shift</button>
-<div id="past"></div>
-<button id="all">Export all shifts (CSV)</button>
+<details><summary id="dh"></summary><div id="done"></div></details>
+<button id="end">End shift</button>
+<button class="main" id="fab">+ Add task</button>
+</div>
+</div>
+<div id="hist" hidden>
+<h2 id="ph"></h2><div id="past"></div>
+<button id="all">Export all shifts (Excel)</button>
+<label>Restore or check a backup<input id="file" type="file"></label>
+<small>No names, MRNs or dates of birth.</small>
+</div>
 
 <script>
 const $=id=>document.getElementById(id),KEY='oncall-v1';
 let db={cur:null,past:[]},ok=true;
 try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){ok=false;$('msg').textContent='Saved data could not be read. Do not rely on this app until fixed.'}
 function save(){if(!ok)return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){$('msg').textContent='NOT SAVED. This browser is blocking storage.'}}
-const fill=(id,a)=>a.forEach(x=>$(id).add(new Option(x)));
-fill('cat',['Other','Chest pain','Shortness of breath','Vitals / deterioration','Altered mental status','Fall','Pain','Fever / sepsis','Glucose','Labs / results','Medication order','Fluids','Admission','Family / goals of care','Death']);
-fill('from',['Nurse','Charge nurse','Senior resident','Attending','ED','Lab / radiology','Pharmacy','Other']);
 const fmt=d=>d?new Date(d).toLocaleString([],{year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'}):'';
 const now=()=>new Date().toISOString();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const state=t=>t.void?'Entered in error':t.done?'Completed':'Open';
+const state=t=>t.void?'Entered in error':t.done?'Completed':t.handed?'Handed over':'Open';
 
-function body(t){return `<b>${esc(t.cat)}</b> from ${esc(t.from)} ${esc(t.bed)}
-${esc(t.task)}${t.verbatim?`<q>${esc(t.verbatim)}</q>`:'\n'}<small>Asked ${fmt(t.at)}
-Entered ${fmt(t.logged)}${t.done?'\nCompleted '+fmt(t.done):''}${t.adds.map(a=>`\nAddendum ${fmt(a.at)}: ${esc(a.text)}`).join('')}</small>`}
-
-function card(t){return `<div class="t ${t.done||t.void?'done':''}">${body(t)}<br>${t.void?'<b class="warn">Entered in error</b>':`<button data-a="done" data-i="${t.id}">${t.done?'Reopen':'Mark done'}</button><button data-a="note" data-i="${t.id}">Add note</button><button data-a="void" data-i="${t.id}">Entered in error</button>`}</div>`}
+const hm=d=>new Date(d).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const where=t=>[t.ward?'Ward '+t.ward:'',t.bed?(t.ward!==undefined?'Bed ':'')+t.bed:''].filter(Boolean).join(' ');
+const extra=t=>(t.handed?`<b>Handed over to ${esc(t.handed.to)}, ${fmt(t.handed.at)}</b><br>`:'')+(t.verbatim?`<q>${esc(t.verbatim)}</q>`:'')+`<small>Asked ${fmt(t.at)}<br>Entered ${fmt(t.logged)}${t.done?'<br>Completed '+fmt(t.done):''}${t.adds.map(a=>`<br>Addendum ${fmt(a.at)}: ${esc(a.text)}`).join('')}</small>`;
+const line=t=>`${esc(where(t))} ${esc(t.task||t.verbatim)}`;
+const body=t=>`${t.urgent?'URGENT ':''}<b>${line(t)}</b><br>${extra(t)}`;
+function card(t){return `<div class="t ${t.urgent?'urgent ':''}${t.done||t.void||t.handed?'done':''}">${t.void?'':`<button class="tick" data-a="done" data-i="${t.id}" aria-label="${t.done||t.handed?'Reopen':'Mark done'}">${t.done?'✓':t.handed?'→':''}</button>`}<div><small>${hm(t.at)}${t.void?' Entered in error':''}${t.urgent?' <span class="u">Urgent</span>':''}</small><div class="line"><b>${esc(where(t))}</b>${esc(t.task||t.verbatim)}</div>${t.void||t.done||t.handed?'':`<button data-a="hand" data-i="${t.id}">Hand over</button>`}${t.void||t.done||t.handed?'':`<button data-a="urg" data-i="${t.id}">${t.urgent?'Remove urgent':'Mark urgent'}</button>`}<details><summary>${t.verbatim?'Verbatim and details':'Details'}</summary>${extra(t)}<br>${t.void?'':`<button data-a="note" data-i="${t.id}">Add note</button><button data-a="void" data-i="${t.id}">Entered in error</button>`}</details></div></div>`}
 
 function render(){
-const ts=db.cur?db.cur.tasks:[],o=ts.filter(t=>!t.done&&!t.void),d=ts.filter(t=>t.done||t.void).reverse();
-$('oh').textContent=`To do (${o.length})`;$('dh').textContent=`Completed (${d.filter(t=>!t.void).length})`;
+const c=db.cur,ts=c?c.tasks:[],o=ts.filter(t=>!t.done&&!t.void&&!t.handed).sort((a,b)=>!!b.urgent-!!a.urgent),d=ts.filter(t=>t.done||t.void||t.handed);
+$('startbox').hidden=!!c;$('live').hidden=!c;
+$('bar').innerHTML=c?`<b>${esc(c.type||'On call')}</b>Started ${fmt(c.start)}<br>${o.length} to do, ${o.filter(t=>t.urgent).length} urgent`:'No shift running';
+$('oh').textContent=`To do (${o.length})`;$('dh').textContent=`Completed and handed over (${d.filter(t=>!t.void).length})`;
 $('open').innerHTML=o.map(card).join('')||'<p class="dim">Nothing waiting.</p>';
-$('done').innerHTML=d.map(card).join('')||'<p class="dim">Nothing completed yet.</p>';
-$('past').innerHTML=db.past.map((s,i)=>`<p>${fmt(s.start)} (${s.tasks.length} entries)<br><button data-a="rep" data-i="${i}">Save report</button><button data-a="csv" data-i="${i}">Save CSV</button></p>`).reverse().join('')}
+$('done').innerHTML=d.map(card).join('');
+$('ph').textContent=`Past shifts (${db.past.length})`;
+$('past').innerHTML=db.past.map((s,i)=>`<p>${esc(s.type||'On call')}, ${fmt(s.start)} to ${fmt(s.end)} (${s.tasks.filter(t=>!t.void).length} tasks)${s.saved?'':' <b class="warn">Not saved yet</b>'}<br><button data-a="sum" data-i="${i}">Summary and save</button><button class="warn" data-a="del" data-i="${i}">Delete shift</button></p>`).reverse().join('')}
 
+const tab=h=>{$('hist').hidden=!h;$('shift').hidden=h;$('sum').hidden=true;$('th').setAttribute('aria-selected',h);$('ts').setAttribute('aria-selected',!h)};
+$('ts').onclick=()=>tab(false);$('th').onclick=()=>tab(true);
+$('fab').onclick=()=>{$('form').hidden=false;$('ward').focus()};
+$('cancel').onclick=()=>{$('form').hidden=true;$('msg').textContent=''};
+$('start').onclick=()=>{const type=$('type').value.trim();if(!type)return $('msg').textContent='Type the kind of call first.';db.cur={type,start:now(),tasks:[]};$('type').value='';$('msg').textContent='';save();render()};
+
+$('urg').onclick=()=>$('urg').setAttribute('aria-pressed',$('urg').getAttribute('aria-pressed')!=='true');
 $('add').onclick=()=>{
 const text=$('task').value.trim(),v=$('verb').value;
 if(!text&&!v.trim())return $('msg').textContent='Type a task or a verbatim note first.';
 const logged=now();let at=logged;
 if($('time').value){const d=new Date(),[h,m]=$('time').value.split(':');d.setHours(h,m,0,0);if(d>new Date())d.setDate(d.getDate()-1);at=d.toISOString()}
-db.cur=db.cur||{start:logged,tasks:[]};
-db.cur.tasks.push({id:db.cur.tasks.length+1,at,logged,cat:$('cat').value,from:$('from').value,bed:$('bed').value.trim(),task:text,verbatim:v,done:null,void:false,adds:[]});
-['task','verb','bed','time'].forEach(i=>$(i).value='');$('cat').selectedIndex=$('from').selectedIndex=0;$('msg').textContent='';save();render()};
+if(!db.cur)return;
+db.cur.tasks.push({id:db.cur.tasks.length+1,at,logged,ward:$('ward').value.trim(),bed:$('bed').value.trim(),task:text,verbatim:v,urgent:$('urg').getAttribute('aria-pressed')==='true',done:null,void:false,adds:[]});
+['ward','task','verb','bed','time'].forEach(i=>$(i).value='');$('urg').setAttribute('aria-pressed','false');$('msg').textContent='';$('form').hidden=true;save();render()};
 
-async function file(name,text,type){
-const f=new File([text],name,{type});
-if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
-const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
+async function send(files){
+if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return true}catch(e){if(e.name==='AbortError')return false}}
+files.forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()});return true}
 
-function csv(shifts,name){
-const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-const rows=[['shift_start','shift_end','entry','asked','entered','completed','minutes_to_done','status','reason','caller','location','task','verbatim','addenda']];
-shifts.forEach(s=>s.tasks.forEach(t=>rows.push([s.start,s.end,t.id,t.at,t.logged,t.done,t.done?Math.round((new Date(t.done)-new Date(t.at))/60000):'',state(t),t.cat,t.from,t.bed,t.task,t.verbatim,t.adds.map(a=>a.at+' '+a.text).join(' | ')])));
-file(name,rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')}
-
-async function report(s){
-const real=s.tasks.filter(t=>!t.void),count=k=>Object.entries(real.reduce((m,t)=>(m[t[k]]=(m[t[k]]||0)+1,m),{})).map(([a,n])=>`${esc(a)}: ${n}`).join(', ');
-let hash='unavailable on this device';
-try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(s)));hash=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}
-file(`shift-${s.start.slice(0,10)}.html`,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Shift log</title><body style="font:14px system-ui;white-space:pre-wrap"><h1>On-call shift log</h1>Personal contemporaneous notes. Not part of the medical record.
-Shift: ${fmt(s.start)} to ${fmt(s.end)}
-Entries: ${real.length}; completed: ${real.filter(t=>t.done).length}; open at end: ${real.filter(t=>!t.done).length}
-By reason: ${count('cat')}
-By caller: ${count('from')}
-${s.tasks.map(t=>`<hr>#${t.id} ${state(t)}\n${body(t)}`).join('')}<hr>SHA-256 of shift data:
-<span style="overflow-wrap:anywhere">${hash}</span>`,'text/html')}
+const stamp=s=>s.start.slice(0,16).replace(':','');
+const sha=async f=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const backup=()=>new File([JSON.stringify({app:'oncall',exported:now(),past:db.past,cur:db.cur})],`oncall-backup-${now().slice(0,16).replace(':','')}.txt`,{type:'text/plain'});
+function zip(files){
+const enc=new TextEncoder(),out=[],dir=[];let off=0;
+const crc=b=>{let c=-1;for(const x of b){c^=x;for(let k=0;k<8;k++)c=c>>>1^(0xEDB88320&-(c&1))}return(c^-1)>>>0};
+const le=a=>new Uint8Array(a.flatMap(([v,n])=>Array.from({length:n},(_,i)=>v>>>8*i&255)));
+for(const [name,text] of files){const n=enc.encode(name),d=enc.encode(text),m=[[20,2],[0,2],[0,2],[0,2],[33,2],[crc(d),4],[d.length,4],[d.length,4],[n.length,2],[0,2]];
+const h=le([[0x04034b50,4],...m]);out.push(h,n,d);dir.push(le([[0x02014b50,4],[20,2],...m,[0,2],[0,2],[0,2],[0,4],[off,4]]),n);off+=h.length+n.length+d.length}
+const size=dir.reduce((a,b)=>a+b.length,0);
+return [...out,...dir,le([[0x06054b50,4],[0,4],[files.length,2],[files.length,2],[size,4],[off,4],[0,2]])]}
+function xlsx(shifts,name){
+const x=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const date=v=>v?{d:(new Date(v)-new Date(v).getTimezoneOffset()*60000)/86400000+25569}:'';
+const rows=[['shift_start','shift_end','call_type','entry','asked','entered','completed','minutes_to_done','status','urgent','handed_to','handed_at','ward','bed','task','verbatim','addenda','reason','caller']];
+shifts.forEach(s=>s.tasks.forEach(t=>rows.push([date(s.start),date(s.end),s.type,t.id,date(t.at),date(t.logged),date(t.done),t.done?Math.round((new Date(t.done)-new Date(t.at))/60000):'',state(t),t.urgent?'yes':'no',t.handed?.to,date(t.handed?.at),t.ward,t.bed,t.task,t.verbatim,t.adds.map(a=>fmt(a.at)+' '+a.text).join(' | '),t.cat,t.from])));
+const cell=v=>v&&v.d?`<c s="1"><v>${v.d}</v></c>`:typeof v==='number'?`<c><v>${v}</v></c>`:`<c t="inlineStr"><is><t xml:space="preserve">${x(v??'')}</t></is></c>`;
+const ns='http://schemas.openxmlformats.org/',main=ns+'spreadsheetml/2006/main',rel=ns+'officeDocument/2006/relationships',ct='application/vnd.openxmlformats-officedocument.spreadsheetml.',head='<?xml version="1.0" encoding="UTF-8"?>';
+const rels=a=>`${head}<Relationships xmlns="${ns}package/2006/relationships">${a.map(([t,p],i)=>`<Relationship Id="rId${i+1}" Type="${rel}/${t}" Target="${p}"/>`).join('')}</Relationships>`;
+return new File(zip([
+['[Content_Types].xml',`${head}<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}styles+xml"/></Types>`],
+['_rels/.rels',rels([['officeDocument','xl/workbook.xml']])],
+['xl/workbook.xml',`${head}<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Tasks" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+['xl/_rels/workbook.xml.rels',rels([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']])],
+['xl/styles.xml',`${head}<styleSheet xmlns="${main}"><fonts count="1"><font/></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf numFmtId="22" applyNumberFormat="1"/></cellXfs></styleSheet>`],
+['xl/worksheets/sheet1.xml',`${head}<worksheet xmlns="${main}"><cols><col min="1" max="19" width="18" customWidth="1"/></cols><sheetData>${rows.map(r=>`<row>${r.map(cell).join('')}</row>`).join('')}</sheetData></worksheet>`]
+]),name,{type:ct+'sheet'})}
+function pdf(s,print){
+const real=s.tasks.filter(t=>!t.void),text=['On-call shift log: '+(s.type||''),'Personal notes. Not part of the medical record.',`Shift: ${fmt(s.start)} to ${fmt(s.end)}`,`Tasks: ${real.length}; completed: ${real.filter(t=>t.done).length}; handed over: ${real.filter(t=>t.handed).length}`,'SHA-256 of backup file saved with this report:',print,''];
+s.tasks.forEach(t=>{text.push(`#${t.id} ${state(t)}${t.urgent?' (URGENT)':''}  ${where(t)}`,'Task: '+t.task);if(t.verbatim)text.push('Verbatim: '+t.verbatim);text.push('Asked: '+fmt(t.at),'Entered: '+fmt(t.logged));if(t.done)text.push('Completed: '+fmt(t.done));if(t.handed)text.push(`Handed over to ${t.handed.to}: ${fmt(t.handed.at)}`);t.adds.forEach(a=>text.push(`Addendum ${fmt(a.at)}: ${a.text}`));text.push('')});
+const map={'‘':'\x91','’':'\x92','“':'\x93','”':'\x94','•':'\x95','–':'\x96','—':'\x97','…':'\x85'};
+const clean=l=>l.replace(/[^\x20-\x7e\xa0-\xff]/gu,c=>map[c]||(/\s/.test(c)?' ':'?'));
+const lines=text.join('\n').split('\n').flatMap(l=>clean(l).match(/.{1,82}(\s|$)|.{1,82}/g)||['']);
+const pages=[];for(let i=0;i<lines.length;i+=56)pages.push(lines.slice(i,i+56));
+const o=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,i)=>4+2*i+' 0 R').join(' ')}]>>`,'<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>'];
+pages.forEach((p,i)=>{const c=`BT /F 10 Tf 13 TL 50 780 Td ${p.map(l=>`(${l.replace(/[\\()]/g,'\\$&')}) Tj T*`).join(' ')} ET`;o.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F 3 0 R>>>>/Contents ${5+2*i} 0 R>>`,`<</Length ${c.length}>>stream\n${c}\nendstream`)});
+let out='%PDF-1.4\n';const at=o.map((b,i)=>{const p=out.length;out+=`${i+1} 0 obj\n${b}\nendobj\n`;return p});
+const x=out.length;out+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n${at.map(p=>String(p).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${o.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+return new File([Uint8Array.from(out,c=>c.charCodeAt(0))],`shift-${stamp(s)}.pdf`,{type:'application/pdf'})}
+async function restore(f){
+let d,h;try{h=await sha(f);d=JSON.parse(await f.text());if(d.app!=='oncall'||![...d.past,...(d.cur?[d.cur]:[])].every(s=>s.start&&s.tasks.every(t=>Array.isArray(t.adds))))throw 0}catch(e){return $('msg').textContent='That is not a readable backup file.'}
+const add=d.past.filter(s=>!db.past.some(p=>p.start===s.start)),cur=!db.cur&&d.cur&&!db.past.some(p=>p.start===d.cur.start);
+const box=$('sum');box.hidden=false;
+box.innerHTML=`<p>Backup fingerprint:<br><small style="overflow-wrap:anywhere">${h}</small></p><p>${add.length} shifts to restore${cur?', plus a shift in progress':''}.</p><button class="main" id="ry">Restore</button><button id="cl">Close</button>`;
+$('ry').onclick=()=>{db.past=db.past.concat(add).sort((a,b)=>a.start<b.start?-1:1);if(cur)db.cur=d.cur;save();render();box.hidden=true};
+$('cl').onclick=()=>box.hidden=true;scrollTo(0,0)}
+$('file').onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=''};
 
 document.onclick=e=>{
 const {a,i}=e.target.dataset;if(!a)return;
-if(a==='rep')return report(db.past[i]);
-if(a==='csv')return csv([db.past[i]],`shift-${db.past[i].start.slice(0,10)}.csv`);
+if(a==='sum')return summary(i);
+if(a==='del'){const x=db.past[i],box=document.createElement('div');
+box.innerHTML=`<p class="warn"><b>Are you sure you want to delete this?</b>${x.saved?'':' It has not been saved.'}</p><button class="yes">Yes, delete</button><button class="no">Cancel</button>`;
+e.target.disabled=true;e.target.parentNode.append(box);
+box.querySelector('.yes').onclick=()=>{db.past.splice(db.past.indexOf(x),1);$('sum').hidden=true;save();render()};
+box.querySelector('.no').onclick=()=>render();
+return}
 const t=db.cur.tasks.find(x=>x.id==i),add=text=>t.adds.push({at:now(),text});
-if(a==='done'){if(t.done){add('Reopened; earlier completion time '+fmt(t.done));t.done=null}else t.done=now()}
+if(a==='urg'){t.urgent=!t.urgent;add(t.urgent?'Marked urgent':'Urgent flag removed')}else if(a==='done'){if(t.handed){add('Handover to '+t.handed.to+' at '+fmt(t.handed.at)+' undone');t.handed=null}else if(t.done){add('Reopened; earlier completion time '+fmt(t.done));t.done=null}else t.done=now()}
 else{
-const box=document.createElement('div');box.innerHTML=a==='note'?'<textarea aria-label="Note"></textarea><button class="main">Save note</button>':'<button class="main">Confirm entered in error</button>';
+const box=document.createElement('div');box.innerHTML=a==='hand'?'<input aria-label="Handed to" placeholder="Handed to (role)"><button class="main">Save handover</button>':a==='note'?'<textarea aria-label="Note"></textarea><button class="main">Save note</button>':'<button class="main">Confirm entered in error</button>';
 const card=e.target.parentNode;e.target.disabled=true;card.append(box);
-box.querySelector('button').onclick=()=>{if(a==='note'){const v=box.querySelector('textarea').value.trim();if(v)add(v)}else{t.void=true;add('Marked entered in error')}save();render()};return}
+box.querySelector('button').onclick=()=>{if(a==='hand'){const to=box.querySelector('input').value.trim();if(!to)return;t.handed={to,at:now()}}else if(a==='note'){const v=box.querySelector('textarea').value.trim();if(v)add(v)}else{t.void=true;add('Marked entered in error')}save();render()};return}
 save();render()};
+
+async function summary(i){
+const s=db.past[i],r=s.tasks.filter(t=>!t.void),n=f=>r.filter(f).length;
+const m=r.filter(t=>t.done).map(t=>Math.max(0,Math.round((new Date(t.done)-new Date(t.at))/60000))).sort((a,b)=>a-b),k=m.length>>1;
+const med=m.length?(m.length%2?m[k]:Math.round((m[k-1]+m[k])/2))+' min':'none';
+const hrs={};r.forEach(t=>{const h=hm(t.at).slice(0,2);hrs[h]=(hrs[h]||0)+1});
+const max=Math.max(1,...Object.values(hrs)),first=new Date(s.start).getHours();
+const bars=Object.keys(hrs).sort((a,b)=>(a-first+24)%24-(b-first+24)%24).map(h=>`<div class="h">${h}:00<i style="width:${hrs[h]/max*60}%"></i>${hrs[h]}</div>`).join('');
+const b=backup(),print=await sha(b),files=[pdf(s,print),xlsx([s],`shift-${stamp(s)}.xlsx`),b];
+const box=$('sum');box.hidden=false;
+box.innerHTML=`<b>${esc(s.type||'On call')}</b><br><small>${fmt(s.start)} to ${fmt(s.end)}</small><p><span class="n">${r.length}</span> tasks<br>${n(t=>t.done)} completed, ${n(t=>t.handed)} handed over, ${n(t=>!t.done&&!t.handed)} left open<br>Median time to complete: ${med}</p>${bars}<small style="overflow-wrap:anywhere">Backup fingerprint: ${print}</small><p>${['PDF','Excel','backup'].map((x,j)=>`<button class="main" data-f="${j}">Save ${x}</button>`).join('')}<button id="cl">Close</button></p>`;
+const got=new Set();box.querySelectorAll('[data-f]').forEach(btn=>btn.onclick=async()=>{const j=btn.dataset.f;if(!await send([files[j]]))return;got.add(j);btn.textContent+=' ✓';if(got.size===3){s.saved=true;save();render()}});
+$('cl').onclick=()=>box.hidden=true;
+scrollTo(0,0)}
 
 let armed=false;
 $('end').onclick=()=>{
 if(!db.cur)return $('msg').textContent='No shift in progress.';
-if(!armed){armed=true;$('end').textContent='Tap again to lock this shift';setTimeout(()=>{armed=false;$('end').textContent='End shift'},4000);return}
+if(!armed){armed=true;$('end').textContent=`Tap again to end (${db.cur.tasks.filter(t=>!t.done&&!t.void).length} still open)`;setTimeout(()=>{armed=false;$('end').textContent='End shift'},4000);return}
 armed=false;$('end').textContent='End shift';db.cur.end=now();db.past.push(db.cur);db.cur=null;save();render();
-$('msg').textContent='Shift locked. Now tap Save report and Save CSV below.'};
-$('all').onclick=()=>csv(db.past,'all-shifts.csv');
+$('msg').textContent='';summary(db.past.length-1)};
+$('all').onclick=()=>send([xlsx(db.past,'all-shifts.xlsx')]);
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>$('msg').textContent='Offline mode is not set up.');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
